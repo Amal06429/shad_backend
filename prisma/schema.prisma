@@ -1,0 +1,116 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Synced tables from Zinc tool (read-only)
+model HospitalInfo {
+  id        Int     @id @default(autoincrement())
+  firmName  String? @db.VarChar(200) @map("firm_name")
+  address1  String? @db.VarChar(200)
+  syncedAt  String? @map("synced_at")
+
+  @@map("hms_hospital_info")
+}
+
+model Doctor {
+  code          String  @id @db.VarChar(10)
+  name          String? @db.VarChar(100)
+  rate          Float?
+  department    String? @db.VarChar(10)
+  avgcontime    Int?    @map("avg_con_time")
+  qualification String? @db.VarChar(100)
+  syncedAt      String? @map("synced_at")
+
+  // Relations
+  doctorTimings DoctorTiming[] @relation("DoctorTimings")
+  bookings      Booking[]      @relation("DoctorBookings")
+
+  @@map("hms_doctors")
+}
+
+model DoctorTiming {
+  slno     Int     @id @default(autoincrement())
+  code     String? @db.VarChar(10)
+  t1       Float?
+  t2       Float?
+  syncedAt String? @map("synced_at")
+
+  // Relations
+  doctor Doctor? @relation("DoctorTimings", fields: [code], references: [code])
+
+  @@map("hms_doctorstiming")
+}
+
+model Department {
+  code     String  @id @db.VarChar(10)
+  name     String? @db.VarChar(200)
+  syncedAt String? @map("synced_at")
+
+  @@map("hms_department")
+}
+
+// Application tables (managed by the app)
+model Admin {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("admins")
+}
+
+model DoctorUser {
+  id        Int      @id @default(autoincrement())
+  doctorCode String  @unique @map("doctor_code") @db.VarChar(10)
+  email     String   @unique
+  password  String
+  isVerified Boolean @default(false) @map("is_verified")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("doctor_users")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  email     String   @unique
+  phone     String?  @db.VarChar(15)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  bookings Booking[] @relation("UserBookings")
+
+  @@map("users")
+}
+
+model Booking {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  doctorCode String   @map("doctor_code") @db.VarChar(10)
+  status     String   @default("pending") // pending, approved, rejected
+  bookingDate DateTime @map("booking_date")
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user   User   @relation("UserBookings", fields: [userId], references: [id])
+  doctor Doctor @relation("DoctorBookings", fields: [doctorCode], references: [code])
+
+  @@map("bookings")
+}
